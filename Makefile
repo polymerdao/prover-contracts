@@ -1,16 +1,5 @@
 .SILENT:
 
-# Hardcoded for simplicity
-CONTRACT_NAMES = CrossL2ProverV2 \
-				 MockCrossL2ProverV2 \
-				 ReceiptParser
-
-# Create the pattern for each contract
-CONTRACT_JSON_PATTERNS := $(addsuffix .sol/*.json,$(addprefix ./out/,$(CONTRACT_NAMES)))
-
-# Use wildcard to expand each pattern
-CONTRACT_JSON_FILES = $(foreach pattern,$(CONTRACT_JSON_PATTERNS),$(wildcard $(pattern)))
-
 .PHONY: test
 test:
 	forge test
@@ -25,21 +14,10 @@ fuzz:
 build-prover:
 	forge build --force contracts/core/prove_api --sizes --deny warnings
 
+.PHONY: lint
+lint:
+	forge fmt --check
+
 .PHONY: release
 release: build-prover
 	./script/package-release.sh
-
-.PHONY: build-contracts
-build-contracts:
-	echo "Building contracts"; \
-	rm -frd ./out; \
-	forge install; \
-	forge build --skip test script -C contracts \
-		--lib-paths lib --force
-
-.PHONY: bindings-gen-ts
-bindings-gen-ts: build-contracts
-	echo "Generating TypeScript bindings..."; \
-	rm -rfd ./src/evm/contracts/*; \
-	npx typechain --target ethers-v6 --out-dir ./src/evm/contracts $(CONTRACT_JSON_FILES); \
-	echo "Done."

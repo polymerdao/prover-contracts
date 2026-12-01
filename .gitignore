@@ -1,44 +1,17 @@
-node_modules
 .env
-coverage
-coverage.json
-typechain
-typechain-types
-dist/
-
-#Hardhat files
-cache
-artifacts
 
 # Foundry files
 out/
+cache/
 forge-cache/
 release/
-soljson-latest.js
 
-*.tgz
-src/contracts.template.ts
-
-.idea/
-.direnv/
-forge-cache/
-
-node_modules
-.env
-coverage
-coverage.json
-typechain
-typechain-types
-.tmp_abi_vibc
-
-#Hardhat files
-cache
-artifacts
-
-# Coverage Report
+# Coverage report
+coverage/
 report/
 lcov.info
-src/evm/contracts
 
+.idea/
 .vscode/
+.direnv/
 .DS_Store
