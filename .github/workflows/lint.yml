@@ -23,13 +23,5 @@ jobs:
         with:
           version: v1.8.3
 
-      - name: Install Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install Dependencies
-        run: |
-          bun install
-          bun run lint
-
-      - name: Check formatting
-        run: forge fmt --check
+      - name: Lint
+        run: make lint
