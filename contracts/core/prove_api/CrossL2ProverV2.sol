@@ -19,7 +19,6 @@ pragma solidity 0.8.37;
 
 import {ReceiptParser} from "../../libs/ReceiptParser.sol";
 import {ICrossL2ProverV2} from "../../interfaces/ICrossL2ProverV2.sol";
-import {LightClientType} from "../../interfaces/IClientUpdates.sol";
 import {SequencerSignatureVerifierV2} from "./SequencerSignatureVerifierV2.sol";
 
 /**
@@ -28,9 +27,6 @@ import {SequencerSignatureVerifierV2} from "./SequencerSignatureVerifierV2.sol";
  */
 contract CrossL2ProverV2 is SequencerSignatureVerifierV2, ICrossL2ProverV2 {
     event Ping(); // Event to signal the initialization of the chain
-
-    LightClientType public constant LIGHT_CLIENT_TYPE = LightClientType.SequencerLightClient; // Stored as a constant
-    // for cheap on-chain use
 
     string public clientType;
 
