@@ -113,6 +113,12 @@ contract CrossL2ProverV2 is SequencerSignatureVerifierV2, ICrossL2ProverV2 {
      * @notice Validates an event proof from Polymer's prove api for a Solana chain.
      * @notice These proofs should be generated using https://proof.devnet.polymer.zone
      * @notice Use `validateLogs` for non-Solana proofs.
+     * @dev The proof commits the log messages joined together, not where each one starts and ends or
+     * how many there are: the message count and the per-message boundaries are not part of the signed
+     * value or the proof key. A caller MUST join `logMessages` in order and check the joined text,
+     * and MUST NOT rely on `logMessages.length` or on how any single entry is split. Reading entries
+     * one by one lets one proven message be re-split into several that the program never logged. See
+     * Polymer's Solana proving guide, "Verifying the Message on EVM".
      * @param proof The proof bytes containing:
      *     // SOLANA DECODING
      *     //          +---------------------------------------------------+

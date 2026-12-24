@@ -88,8 +88,13 @@ contract CrossL2ProverV2FuzzTest is SigningBase {
         crossProverV2.validateSolLogs(m);
     }
 
-    // Exhaustive single-byte tamper-evidence: every flip either reverts or returns the identical
-    // (chainId, programID, logs). Solana commits all returned data, so there is no malleable split.
+    // Exhaustive single-byte, constant-length tamper-evidence: every flip either reverts or returns
+    // the identical (chainId, programID, logs). Note the scope: the proof commits the messages joined
+    // together (keccak256(programID || concat(logMessages))), but NOT the message count or the
+    // per-message boundaries, so this single-byte check does not cover a coordinated re-encoding that
+    // keeps the joined bytes the same while changing the split. That malleability is exercised by
+    // test_validateSolLogs_splitIsMalleable below, and consumers must join the messages rather than
+    // read them entry by entry (see Polymer's Solana proving guide, "Verifying the Message on EVM").
     function test_validateSolLogs_everyByteMutationIsTamperEvident() public view {
         (uint32 cId, bytes32 prog, string[] memory logs) = crossProverV2.validateSolLogs(validSolProof);
         bytes32 logsHash = keccak256(abi.encode(logs));
@@ -104,6 +109,65 @@ contract CrossL2ProverV2FuzzTest is SigningBase {
                     "tampered byte produced different accepted solana logs"
                 );
             } catch {} // expected: tamper detected
+        }
+    }
+
+    // The message count (byte 117) and the per-message length prefixes are not part of the signed
+    // value or the proof key, only the joined message bytes are. So a genuine proof can be re-encoded
+    // with a different split that still validates. A correct consumer joins logMessages and checks the
+    // joined text; it must not read entries one by one or trust logMessages.length. This test takes a
+    // genuine one-message proof ("Initialized") and re-splits the same bytes into two accepted
+    // messages ("Init", "ialized"), confirming the joined text is unchanged.
+    function test_validateSolLogs_splitIsMalleable() public view {
+        bytes memory genuine = load_proof("/test/prove_api/payload/solana-proof-2.hex");
+        (uint32 cId, bytes32 prog, string[] memory logs) = crossProverV2.validateSolLogs(genuine);
+        assertEq(logs.length, 1);
+        assertEq(logs[0], "Initialized");
+
+        string[] memory resplit = new string[](2);
+        resplit[0] = "Init";
+        resplit[1] = "ialized";
+        (uint32 cId2, bytes32 prog2, string[] memory logs2) = crossProverV2.validateSolLogs(_reSplit(genuine, resplit));
+
+        assertEq(cId2, cId);
+        assertEq(prog2, prog);
+        assertEq(logs2.length, 2); // a different split of the SAME signed proof is accepted
+        assertEq(logs2[0], "Init");
+        assertEq(logs2[1], "ialized");
+        assertEq(_join(logs2), _join(logs)); // the committed value, the joined text, is unchanged
+    }
+
+    // Rebuilds a Solana proof with the same header, programID, txSignature and iavl proof, but a
+    // caller-chosen message split. Only the count byte and the length prefixes change, so the signed
+    // value keccak256(programID || concat(messages)) and the membership proof are untouched.
+    function _reSplit(bytes memory genuine, string[] memory messages) internal pure returns (bytes memory out) {
+        uint256 n = uint8(genuine[117]);
+        uint256 end = 214;
+        for (uint256 i = 0; i < n; i++) {
+            end = (uint256(uint8(genuine[end])) << 8) | uint8(genuine[end + 1]);
+        }
+        bytes memory head = new bytes(214);
+        for (uint256 i = 0; i < 214; i++) {
+            head[i] = genuine[i];
+        }
+        head[117] = bytes1(uint8(messages.length));
+
+        bytes memory section;
+        uint256 cursor = 214;
+        for (uint256 i = 0; i < messages.length; i++) {
+            cursor = cursor + 2 + bytes(messages[i]).length;
+            section = abi.encodePacked(section, bytes2(uint16(cursor)), bytes(messages[i]));
+        }
+        bytes memory iavl = new bytes(genuine.length - end);
+        for (uint256 i = 0; i < iavl.length; i++) {
+            iavl[i] = genuine[end + i];
+        }
+        return abi.encodePacked(head, section, iavl);
+    }
+
+    function _join(string[] memory parts) internal pure returns (bytes memory joined) {
+        for (uint256 i = 0; i < parts.length; i++) {
+            joined = abi.encodePacked(joined, parts[i]);
         }
     }
 
